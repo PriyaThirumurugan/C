@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Lost & Found • Campus</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Same CSS as yours, unchanged */
+    :root{--bg:#f7fbff;--card:#fff;--accent:linear-gradient(135deg,#66a6ff 0%,#89f7fe 100%);
+      --primary:#3b82f6;--muted:#6b7280;--success:#10b981;--danger:#ef4444;
+      --radius:14px;--shadow:0 6px 18px rgba(29,41,89,0.07);}
+    body{margin:0;font-family:"Inter",sans-serif;background:var(--bg);padding:20px;display:flex;flex-direction:column;gap:20px;min-height:100vh}
+    header{display:flex;justify-content:space-between;align-items:center}
+    .btn{background:linear-gradient(135deg,#5b8cff,#2fb6ff);color:#fff;padding:10px 14px;border:none;border-radius:12px;cursor:pointer}
+    .btn.ghost{background:transparent;color:var(--primary);border:1px solid #dbeafe}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+    .card{background:#fff;padding:12px;border-radius:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
+    .imgwrap{height:160px;background:#f2f8ff;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+    .badge{padding:4px 8px;border-radius:999px;color:#fff;font-size:12px}
+    .lost{background:#ef4444}.found{background:#10b981}
+    .actions{display:flex;gap:8px;flex-wrap:wrap}
+    .small{padding:6px 10px;border:0;border-radius:8px;cursor:pointer;background:#f1f5f9}
+    .muted{color:var(--muted);font-size:13px}
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.3)}
+    .modal.show{display:flex}
+    .panel{background:#fff;padding:18px;border-radius:14px;width:100%;max-width:800px}
+    label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+    input,textarea,select{width:100%;padding:8px;border-radius:8px;border:1px solid #dbeafe}
+    textarea{min-height:80px}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Lost & Found • Campus</h1>
+    <button class="btn" id="openReport">➕ Report</button>
+  </header>
+
+  <main>
+    <section id="board" class="grid"></section>
+    <div id="emptyState" class="muted" style="text-align:center">No items yet. Add a report.</div>
+  </main>
+
+  <!-- Modal -->
+  <div class="modal" id="modal">
+    <div class="panel">
+      <h3>Report Lost / Found Item</h3>
+      <form id="reportForm">
+        <label>Type</label>
+        <select id="type"><option value="">-- Select --</option><option>Lost</option><option>Found</option></select>
+
+        <label>Date</label>
+        <input type="date" id="date">
+
+        <label>Item Name</label>
+        <input type="text" id="itemName">
+
+        <label>Location</label>
+        <input type="text" id="location">
+
+        <label>Description</label>
+        <textarea id="description"></textarea>
+
+        <label>Reporter Name (optional)</label>
+        <input type="text" id="reporter">
+
+        <label>Phone</label>
+        <input type="tel" id="phone">
+
+        <div style="margin-top:10px;display:flex;gap:10px;justify-content:flex-end">
+          <button type="button" class="btn ghost" id="closeModal">Cancel</button>
+          <button type="submit" class="btn">Submit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+  const LS_KEY="lf_items";let items=[];
+  const board=document.getElementById("board"),emptyState=document.getElementById("emptyState"),
+        modal=document.getElementById("modal"),openReport=document.getElementById("openReport"),
+        closeModal=document.getElementById("closeModal"),form=document.getElementById("reportForm");
+  const f={type:document.getElementById("type"),date:document.getElementById("date"),
+    itemName:document.getElementById("itemName"),location:document.getElementById("location"),
+    description:document.getElementById("description"),reporter:document.getElementById("reporter"),
+    phone:document.getElementById("phone")};
+
+  function load(){items=JSON.parse(localStorage.getItem(LS_KEY)||"[]");}
+  function save(){localStorage.setItem(LS_KEY,JSON.stringify(items));}
+
+  function render(){
+    board.innerHTML="";
+    if(items.length===0){emptyState.style.display="block";return;}
+    emptyState.style.display="none";
+    items.forEach(it=>{
+      const card=document.createElement("div");card.className="card";
+      card.innerHTML=`
+        <div class="badge ${it.type==="Lost"?"lost":"found"}">${it.type}</div>
+        <strong>${it.name}</strong>
+        <p>${it.description}</p>
+        <div class="muted">📍 ${it.location} • 📅 ${it.date}</div>
+        <div class="muted">👤 ${it.reporter||"Anonymous"} • 📞 ${it.phone}</div>
+      `;
+      const actions=document.createElement("div");actions.className="actions";
+
+      // Claim btn
+      const claim=document.createElement("button");claim.className="small";claim.textContent="Claim";
+      claim.onclick=()=>{claim.textContent="✅ Claimed";claim.disabled=true;};
+      actions.appendChild(claim);
+
+      // Delete btn
+      const del=document.createElement("button");del.className="small";del.textContent="Delete";
+      del.onclick=()=>{if(confirm("Delete this?")){items=items.filter(x=>x.id!==it.id);save();render();}};
+      actions.appendChild(del);
+
+      // WhatsApp Share
+      const wa=document.createElement("button");wa.className="small";wa.textContent="Share 📲";
+      wa.onclick=()=>{
+        const msg=`Lost & Found Report\nType: ${it.type}\nItem: ${it.name}\nDesc: ${it.description}\nLocation: ${it.location}\nPhone: ${it.phone}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`,"_blank");
+      };
+      actions.appendChild(wa);
+
+      card.appendChild(actions);
+      board.appendChild(card);
+    });
+  }
+
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const data={id:Date.now(),type:f.type.value,date:f.date.value,name:f.itemName.value,
+      location:f.location.value,description:f.description.value,
+      reporter:f.reporter.value||"Anonymous",phone:f.phone.value};
+    items.push(data);save();render();modal.classList.remove("show");form.reset();
+  };
+
+  openReport.onclick=()=>{modal.classList.add("show");f.date.value=new Date().toISOString().slice(0,10)};
+  closeModal.onclick=()=>modal.classList.remove("show");
+
+  load();render();
+  </script>
+</body>
+</html>
